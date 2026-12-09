@@ -1,89 +1,110 @@
 # almond-widgets
 
-[Jupyter widgets](https://ipywidgets.readthedocs.io) for the Scala kernel of
-[almond](https://almond.sh): sliders, buttons, text fields, drop-downs, and the like, that users
-can interact with, and whose state is synced with the kernel. The `almond.widgets` package provides
-Scala counterparts of the widgets of [ipywidgets](https://ipywidgets.readthedocs.io) 8.
+[![CI](https://github.com/almond-sh/almond-widgets/actions/workflows/ci.yml/badge.svg)](https://github.com/almond-sh/almond-widgets/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/sh.almond/widgets_3.svg?label=Maven%20Central)](https://central.sonatype.com/artifact/sh.almond/widgets_3)
+[![License](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](LICENSE)
+
+Interactive [Jupyter widgets](https://ipywidgets.readthedocs.io) for the [Almond](https://almond.sh) Scala kernel — sliders, buttons, dropdowns, layouts, rich outputs, and custom widgets with live two-way state syncing between the notebook front-end and the kernel.
+
+`almond.widgets` provides Scala counterparts of the [ipywidgets 8](https://ipywidgets.readthedocs.io) widget library for **Scala 3**, **2.13**, and **2.12**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp">
+  <img src="docs/media/hero.webp" alt="Interactive IntSlider and Label widgets in Almond" width="640">
+</picture>
+
+## Contents
+
+- [Getting started](#getting-started)
+- [Usage](#usage)
+  - [Creating and displaying widgets](#creating-and-displaying-widgets)
+  - [Properties and observers](#properties-and-observers)
+  - [Buttons](#buttons)
+  - [Selection widgets](#selection-widgets)
+  - [Containers and layout](#containers-and-layout)
+  - [Output widgets](#output-widgets)
+  - [Interact](#interact)
+  - [Linking widgets](#linking-widgets)
+  - [Media and file uploads](#media-and-file-uploads)
+- [Custom widgets](#custom-widgets)
+  - [anywidget](#anywidget)
+  - [Third-party widget libraries](#third-party-widget-libraries)
+- [Available widgets](#available-widgets)
+- [Good to know](#good-to-know)
+- [Development](#development)
+- [License](#license)
+
+## Getting started
+
+### Loading the library
+
+Load `sh.almond::widgets:0.1.0` in a notebook cell:
 
 ```scala
 //> using dep sh.almond::widgets:0.1.0
-
-import almond.widgets._
-
-val slider = IntSlider(value = 5, min = 0, max = 10, description = "n")
-val label  = Label()
-slider.value.observe { n =>
-  label.value() = s"n² = ${n * n}"
-}
-
-VBox(Seq(slider, label))
 ```
 
-## Requirements
+> [!NOTE]
+> `almond-widgets` requires **Almond 0.16.0 or later**. It is versioned independently from Almond, so unlike core Almond modules it cannot be loaded with the `_` version placeholder.
 
-Widgets are provided by the `sh.almond::widgets` library, to load like
-```scala
-//> using dep sh.almond::widgets:0.1.0
-```
-or
-```scala
-import $ivy.`sh.almond::widgets:0.1.0`
-```
-It requires almond 0.16.0 or later. Its versions are independent from the ones of almond: unlike
-the almond modules, it can't be loaded with the `_` version, that stands for the version of almond.
+### Front-end setup
 
-Widgets are rendered by the front-end, that needs to have the Jupyter widgets extension installed:
-- in JupyterLab or Jupyter Notebook 7, install the `jupyterlab_widgets` Python package (or
-`ipywidgets`, that depends on it) in the environment of Jupyter, like
-```text
-$ pip install jupyterlab_widgets
-```
-- VS Code renders widgets out of the box.
+Widgets are rendered in the notebook front-end, which needs the Jupyter widgets extension:
 
-## Creating and displaying widgets
+| Front-end | Setup |
+| --- | --- |
+| **JupyterLab** / **Jupyter Notebook 7** | Install `jupyterlab_widgets` (or `ipywidgets`, which includes it) in your Jupyter Python environment: `pip install jupyterlab_widgets` |
+| **VS Code** | Works out of the box |
 
-Widgets are created via the `apply` methods of their companion objects, that accept a value for
-each of their properties, like the constructors of ipywidgets do:
+See [`examples/widgets.ipynb`](examples/widgets.ipynb) for an example notebook showing widgets in action.
+
+## Usage
+
+### Creating and displaying widgets
+
+Widgets are constructed through companion object `apply` methods, which accept named parameters for each property just like ipywidgets constructors:
+
 ```scala
 val text = Text(value = "Hello", placeholder = "Type something", description = "Text:")
 ```
 
-Like in ipywidgets, a widget is displayed when it's the result of a cell (or of the last
-expression of a cell). Widgets assigned to variables aren't displayed, as they're typically
-assembled in containers before being displayed:
+Like in ipywidgets, a widget is displayed automatically when it is the result of a cell (or its last expression). Widgets assigned to variables are not displayed on their own, so you can compose them into layouts first:
+
 ```scala
 val a = IntSlider(description = "a")
 val b = IntSlider(description = "b")
 HBox(Seq(a, b)) // displays a and b side by side
 ```
 
-Call `display()` on a widget to display it from anywhere in a cell. A widget can be displayed
-several times: all its views stay in sync.
+Call `display()` on a widget to render it anywhere inside a cell. A widget can be displayed multiple times — all views stay in sync.
 
-## Properties
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/display-dark.webp">
+  <img src="docs/media/display.webp" alt="Creating and displaying multiple IntSlider widgets" width="640">
+</picture>
 
-Each property of a widget is a `Prop`, that can be read with `()`, and changed with `() =`:
+### Properties and observers
+
+Each widget property is a `Prop`. Read its current value with `()`, and update it with `() =` (or `:=`):
+
 ```scala
 val slider = FloatSlider(value = 0.5, max = 1.0)
-slider.value()       // the current value, updated when users move the slider
-slider.value() = 0.8 // moves the slider in the front-end
+slider.value()       // current value, updated as users move the slider
+slider.value() = 0.8 // updates the slider in the front-end
 slider.max() = 2.0
 ```
 
-The names of properties are the camel case versions of the names of their ipywidgets
-counterparts (`readout_format` becomes `readoutFormat`, for example).
+Property names are the camelCase versions of their ipywidgets counterparts (for example, `readout_format` becomes `readoutFormat`). Properties that can be `None` in ipywidgets are `Option`s, except for CSS values and tooltips where an empty string represents no value.
 
-Properties that can be `None` in ipywidgets are `Option`s, except properties for CSS values or
-tooltips, where an empty string means "no value".
+Register a callback with `observe` to react whenever a property changes — whether from user interaction in the front-end or from kernel code:
 
-`observe` registers a callback, called each time a property changes, either because of users
-interacting with the widget, or because of the kernel changing it:
 ```scala
 val sub = slider.value.observe(v => println(s"new value: $v"))
 sub.cancel() // stops calling the callback
 ```
-`observeChange` gives both the former and the new values. Several changes can be sent in a single
-message with `holdSync`:
+
+Use `observeChange` to receive both the previous and new values. To send multiple property updates in a single message, wrap them in `holdSync`:
+
 ```scala
 slider.holdSync {
   slider.max() = 10.0
@@ -91,7 +112,14 @@ slider.holdSync {
 }
 ```
 
-## Buttons
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/properties-dark.webp">
+  <img src="docs/media/properties.webp" alt="Two-way property syncing and holdSync on a FloatSlider" width="640">
+</picture>
+
+### Buttons
+
+Use `onClick` to handle clicks on a `Button`:
 
 ```scala
 val button = Button(description = "Click me", buttonStyle = "success", icon = "check")
@@ -101,11 +129,15 @@ button.onClick {
 button
 ```
 
-## Selection widgets
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/buttons-dark.webp">
+  <img src="docs/media/buttons.webp" alt="Button click callbacks updating a Label" width="640">
+</picture>
 
-The options of `Dropdown`, `RadioButtons`, `Select`, `ToggleButtons`, `SelectionSlider`,
-`SelectMultiple`, and `SelectionRangeSlider` can be any values. Only their labels are sent to the
-front-end, which are the `toString` of the options, unless custom labels are passed:
+### Selection widgets
+
+`Dropdown`, `RadioButtons`, `Select`, `ToggleButtons`, `SelectionSlider`, `SelectMultiple`, and `SelectionRangeSlider` accept options of any Scala type. Only their labels are sent to the front-end — defaulting to each option's `toString`, or custom strings passed via `labels`:
+
 ```scala
 val dropdown = Dropdown(
   options = Seq(1, 2, 3),
@@ -113,15 +145,27 @@ val dropdown = Dropdown(
   value = Some(2),
   description = "Number:"
 )
-dropdown.value() // Some(2), an Option[Int]
-dropdown.label() // Some("two")
-dropdown.setOptions(Seq(4, 5)) // changes the options, selecting the first one
+dropdown.value()               // Some(2): Option[Int]
+dropdown.label()               // Some("two"): Option[String]
+dropdown.setOptions(Seq(4, 5)) // updates options and selects the first one
 ```
 
-## Containers and layout
+The shape of `value` matches the kind of selection widget:
 
-`HBox`, `VBox`, `Box`, `GridBox`, `Tab`, `Accordion`, and `Stack` contain other widgets. The
-`Layout` of a widget gives access to its CSS properties:
+- **Single optional selection** (`Dropdown`, `RadioButtons`, `Select`, `ToggleButtons`): `Option[T]`
+- **Single required selection** (`SelectionSlider`): `T`
+- **Multiple selection** (`SelectMultiple`): `Seq[T]`
+- **Range selection** (`SelectionRangeSlider`): `(T, T)`
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/selection-dark.webp">
+  <img src="docs/media/selection.webp" alt="Dropdown selection widget with custom labels and typed Scala values" width="640">
+</picture>
+
+### Containers and layout
+
+Compose widgets with `HBox`, `VBox`, `Box`, `GridBox`, `Tab`, `Accordion`, and `Stack`, and control CSS styling through `Layout`:
+
 ```scala
 val buttons = (1 to 4).map(i => Button(description = s"Button $i"))
 GridBox(
@@ -129,6 +173,7 @@ GridBox(
   layout = Layout(gridTemplateColumns = "repeat(2, 150px)", gridGap = "4px")
 )
 ```
+
 ```scala
 Tab(
   children = Seq(IntSlider(), Text()),
@@ -136,10 +181,15 @@ Tab(
 )
 ```
 
-## Output widgets
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/containers-dark.webp">
+  <img src="docs/media/containers.webp" alt="Tab container switching between Slider and Text widgets" width="640">
+</picture>
 
-`Output` widgets show outputs, like the output area of cells. `capture` sends what's printed to
-them. This is especially handy in callbacks, that run while no cell is running:
+### Output widgets
+
+`Output` widgets display rich cell-like output areas. Use `capture` to redirect printed output into the widget — especially useful inside callbacks, which run outside cell execution:
+
 ```scala
 val button = Button(description = "Click me")
 val out    = Output()
@@ -150,30 +200,43 @@ button.onClick {
 }
 VBox(Seq(button, out))
 ```
-Like `with out:` blocks in Python, `capture` shows exceptions thrown in its block in the widget,
-rather than re-throwing them. Rich outputs (HTML, images, …) can be sent to output widgets via
-their `outputHandler`:
+
+Like `with out:` blocks in Python, `capture` renders non-fatal exceptions inside the widget instead of re-throwing them. Rich outputs (HTML, images, etc.) can be sent to an `Output` widget via its `outputHandler`:
+
 ```scala
 Html("<b>Bold</b>").display()(out.outputHandler)
 ```
-Note that `capture` only captures what's printed via `println`, `Console.out`, or `Console.err`,
-by the current thread.
 
-## Interact
+> [!NOTE]
+> `capture` redirects `println`, `Console.out`, and `Console.err` on the current thread only (output written directly to `System.out` or `System.err` is not captured).
 
-`interact` calls a function each time the values of some widgets change, and shows its output and
-result below them:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/output-dark.webp">
+  <img src="docs/media/output.webp" alt="Output widget capturing println and rich HTML from a button callback" width="640">
+</picture>
+
+### Interact
+
+`interact` calls a function whenever any of its input widgets (up to 4) changes, rendering both printed output and the returned value (including rich `Display` values) below the controls:
+
 ```scala
 interact(IntSlider(value = 5, max = 20), Checkbox(description = "double")) { (n, double) =>
   if (double) 2 * n else n
 }
 ```
 
-## Linking widgets
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/interact-dark.webp">
+  <img src="docs/media/interact.webp" alt="interact helper recomputing output from IntSlider and Checkbox" width="640">
+</picture>
 
-`jslink` links two properties in the front-end, so that the link keeps working even if the kernel
-is busy, or gone. `link` links properties in the kernel. Their `jsdlink` and `dlink` counterparts
-only propagate the changes of their first argument:
+### Linking widgets
+
+Link properties either in the front-end or in the kernel:
+
+- **`jslink` / `jsdlink`**: links properties directly in the browser, so updates stay synchronized even while the kernel is busy or disconnected.
+- **`link` / `dlink`**: links properties in the kernel (and returns a `Subscription`). `dlink` also accepts a transformation function `T => U`.
+
 ```scala
 val slider = IntSlider()
 val text   = IntText()
@@ -181,17 +244,26 @@ jslink(slider.value, text.value)
 HBox(Seq(slider, text))
 ```
 
-## Binary data
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/linking-dark.webp">
+  <img src="docs/media/linking.webp" alt="Front-end jslink keeping IntSlider and IntText synchronized" width="640">
+</picture>
 
-`Image`, `Video`, and `Audio` widgets take binary data, sent to the front-end as binary buffers:
+### Media and file uploads
+
+`Image`, `Video`, and `Audio` widgets transfer binary payloads to the front-end via binary buffers, and provide `fromFile` and `fromUrl` helpers:
+
 ```scala
 Image.fromFile("plot.png")
-```
-```scala
-Image(value = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("plot.png")), format = "png")
+Image.fromUrl("https://example.com/plot.png")
+Image(
+  value = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("plot.png")),
+  format = "png"
+)
 ```
 
-`FileUpload` widgets give access to the files users upload:
+`FileUpload` exposes files uploaded by the user as `Seq[UploadedFile]`:
+
 ```scala
 val upload = FileUpload(accept = ".csv", multiple = true)
 upload.value.observe { files =>
@@ -201,12 +273,17 @@ upload.value.observe { files =>
 upload
 ```
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/media-dark.webp">
+  <img src="docs/media/media.webp" alt="FileUpload widget receiving a CSV file and displaying its size" width="640">
+</picture>
+
 ## Custom widgets
 
 ### anywidget
 
-Custom widgets can be written with [anywidget](https://anywidget.dev), by extending `AnyWidget`
-with a JavaScript module, and adding properties synced with the front-end with `prop`:
+Build custom front-end widgets with [anywidget](https://anywidget.dev) by extending `AnyWidget` with an ES module (and optional `css`), declaring synchronized state with `prop`:
+
 ```scala
 class Counter extends AnyWidget(
   esm = """
@@ -231,14 +308,18 @@ val counter = new Counter
 counter.count.observe(n => println(s"count: $n"))
 counter
 ```
-The `anywidget` Python package needs to be installed in the environment of Jupyter, for its
-front-end extension to be available.
 
-### Other widget libraries
+Install the `anywidget` Python package in your Jupyter environment so its front-end extension is available.
 
-Widgets of other libraries (whose front-end extension is installed) can be used via
-`GenericWidget`, or by extending `DOMWidget`, and declaring the properties of the widget with
-`prop`, like
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/anywidget-dark.webp">
+  <img src="docs/media/anywidget.webp" alt="Custom Counter widget built with AnyWidget" width="640">
+</picture>
+
+### Third-party widget libraries
+
+Use widgets from other installed Jupyter widget extensions via `GenericWidget`, or by extending `DOMWidget` and declaring their synchronized properties with `prop`:
+
 ```scala
 class MyWidget(implicit manager: WidgetManager) extends DOMWidget(manager) {
   def modelName          = "MyModel"
@@ -252,46 +333,59 @@ class MyWidget(implicit manager: WidgetManager) extends DOMWidget(manager) {
 }
 ```
 
-## Things to know
-
-Widgets are created with an implicit `WidgetManager`, that keeps track of the widgets of the
-kernel. Cells get one from the comm handler of the kernel, that they get implicitly. Methods
-or classes creating widgets outside of cells, like in libraries, can ask for an implicit
-`WidgetManager` (or an implicit `almond.interpreter.api.CommHandler`) too.
-
-Widget callbacks (property observers, `onClick` handlers, …) are run by a thread of the kernel
-processing messages from the front-end. Unlike in the IPython kernel, this thread can run them
-while a cell is running. This lets users interact with widgets while a long computation is going
-on, but means callbacks may need to synchronize their access to things shared with cells.
-
-The front-end restores widgets after a page reload, by asking the kernel for their latest state.
-
 ## Available widgets
 
-Accordion, Audio, BoundedFloatText, BoundedIntText, Box, Button, Checkbox, ColorPicker,
-ColorsInput, Combobox, Controller, DatePicker, Datetime, Dropdown, FileUpload, FloatLogSlider,
-FloatProgress, FloatRangeSlider, FloatSlider, FloatText, FloatsInput, GridBox, HBox, HTML,
-HTMLMath, Image, IntProgress, IntRangeSlider, IntSlider, IntText, IntsInput, Label, Layout,
-NaiveDatetime, Output, Password, Play, RadioButtons, Select, SelectMultiple, SelectionRangeSlider,
-SelectionSlider, Stack, Tab, TagsInput, Text, Textarea, Time, ToggleButton, ToggleButtons, VBox,
-Valid, Video, along with the style widgets (`SliderStyle`, `ButtonStyle`, …), and `Link` /
-`DirectionalLink`.
+Widget classes are generated directly from the [ipywidgets model schema](https://github.com/jupyter-widgets/ipywidgets/blob/main/packages/schema/jupyterwidgetmodels.latest.md), whose documentation describes each widget's properties in detail.
 
-Their classes are generated from the
-[model schema of ipywidgets](https://github.com/jupyter-widgets/ipywidgets/blob/main/packages/schema/jupyterwidgetmodels.latest.md),
-whose documentation details their properties.
+| Category | Widgets |
+| --- | --- |
+| **Numeric** | `IntSlider`, `FloatSlider`, `FloatLogSlider`, `IntRangeSlider`, `FloatRangeSlider`, `IntProgress`, `FloatProgress`, `IntText`, `BoundedIntText`, `FloatText`, `BoundedFloatText`, `Play` |
+| **Boolean** | `Checkbox`, `ToggleButton`, `Valid` |
+| **Selection** | `Dropdown`, `RadioButtons`, `Select`, `SelectMultiple`, `ToggleButtons`, `SelectionSlider`, `SelectionRangeSlider` |
+| **Text & tags** | `Text`, `Textarea`, `Password`, `Combobox`, `Label`, `HTML`, `HTMLMath`, `TagsInput`, `ColorsInput`, `IntsInput`, `FloatsInput` |
+| **Date, time & color** | `DatePicker`, `Time`, `Datetime`, `NaiveDatetime`, `ColorPicker` |
+| **Buttons & controllers** | `Button`, `Controller` |
+| **Containers & layout** | `Box`, `HBox`, `VBox`, `GridBox`, `Tab`, `Accordion`, `Stack`, `Layout` |
+| **Media & files** | `Image`, `Video`, `Audio`, `FileUpload` |
+| **Output, links & styles** | `Output`, `Link`, `DirectionalLink`, style widgets (`SliderStyle`, `ButtonStyle`, …) |
+
+## Good to know
+
+- **Implicit `WidgetManager` (and library usage)**: Creating a widget requires an implicit `WidgetManager`, which tracks open widgets in the kernel. Notebook cells obtain one automatically from Almond's implicit `CommHandler`. Methods or libraries creating widgets outside notebook cells can accept an implicit `WidgetManager` (or `almond.interpreter.api.CommHandler`), and depend on `sh.almond::widgets:0.1.0`.
+- **Concurrency**: Widget callbacks (`observe`, `onClick`, etc.) run on a kernel thread handling incoming front-end messages. Unlike IPython, Almond can invoke callbacks *while a cell is running*. This keeps widgets responsive during long computations, though callbacks should synchronize access to state shared with running cells.
+- **Page reload recovery**: After a browser reload, the front-end automatically restores active widgets by requesting their current state from the kernel.
 
 ## Development
 
-The build uses [Mill](https://mill-build.org), via the `./mill` launcher. Run the tests with
-```text
-$ ./mill __.testForked
+The project is built with [Mill](https://mill-build.org) using the included `./mill` launcher.
+
+Run the full test suite:
+
+```sh
+./mill __.testForked
 ```
-`widgets[…].test[…]` are unit tests, run with a fake comm handler, while
-`widgets[…].kernel-test[…]` run widgets in an actual Scala kernel. Like almond, `widgets` is built
-once per binary Scala version, with the oldest Scala version almond supports for it, while its
-tests are built and run with several full Scala versions (see `mill-build/src/widgetsbuild/ScalaVersions.scala`).
 
-The almond version we build against is set in `mill-build/src/widgetsbuild/Versions.scala`.
+Check code formatting:
 
-`examples/widgets.ipynb` is a notebook showing the widgets in action.
+```sh
+./mill mill.scalalib.scalafmt.ScalafmtModule/checkFormatAll
+```
+
+- `widgets[…].test[…]` runs unit tests against a fake comm handler.
+- `widgets[…].kernel-test[…]` runs end-to-end widget tests inside a real Almond Scala kernel.
+
+Like Almond, `widgets` is compiled once per binary Scala version using the oldest supported Scala version for that binary series, while tests are compiled and run across multiple full Scala versions (see [`mill-build/src/widgetsbuild/ScalaVersions.scala`](mill-build/src/widgetsbuild/ScalaVersions.scala)). The Almond and ipywidgets versions built against are configured in [`mill-build/src/widgetsbuild/Versions.scala`](mill-build/src/widgetsbuild/Versions.scala).
+
+### Updating README demos
+
+The demo animations in [`docs/media/`](docs/media) are recorded from a real JupyterLab session using the scripts in [`docs/demos/`](docs/demos/README.md):
+
+```sh
+docs/demos/record.sh
+```
+
+They can also be re-recorded via the [README demos workflow](.github/workflows/demos.yml).
+
+## License
+
+`almond-widgets` is licensed under the [BSD 3-Clause License](LICENSE).
